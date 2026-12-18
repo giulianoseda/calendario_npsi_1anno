@@ -1,0 +1,35 @@
+name: Aggiorna calendario lezioni
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # ogni ora (al minuto 17)
+  workflow_dispatch:        # permette di avviarlo a mano dal tab "Actions"
+
+permissions:
+  contents: write
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installa dipendenze
+        run: pip install openpyxl
+
+      - name: Scarica l'Excel e genera il calendario
+        env:
+          ONEDRIVE_URL: ${{ vars.ONEDRIVE_URL }}
+        run: python genera_calendario.py
+
+      - name: Salva il calendario se e' cambiato
+        run: |
+          date -u +%Y-%m-%d > docs/ultimo_controllo.txt   # tiene vivo il repo (GitHub sospende i cron dopo 60 giorni di inattivita')
+          git config user.name "calendario-bot"
+          git config user.email "calendario-bot@users.noreply.github.com"
+          git add docs/
+          git diff --cached --quiet || (git commit -m "Aggiorna calendario" && git push)
